@@ -1,0 +1,2007 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>マルチ・デジタルカウンター</title>
+
+    <!-- PWA・ホーム画面アイコン＆全画面表示設定 -->
+    <link rel="apple-touch-icon" sizes="180x180" href="./icon.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="./icon.png">
+    <link rel="shortcut icon" type="image/png" href="./icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="マルチカウンター">
+    <meta name="theme-color" content="#0b1120" id="theme-color-meta">
+
+    <style>
+        /* =========================================================
+           1. デザイントークン（ダークモード標準 / ライトモード切替）
+        ========================================================= */
+        :root, [data-theme="dark"] {
+            --bg-page: #060a14;
+            --bg-app: #0b1120;
+            --bg-surface: #131c31;
+            --bg-surface-2: #1c2842;
+            --bg-surface-hover: #243354;
+            --bg-header: rgba(11, 17, 32, 0.92);
+            --bg-dock: rgba(11, 17, 32, 0.96);
+            --bg-input: #0a1020;
+
+            --border-subtle: rgba(148, 163, 184, 0.16);
+            --border-strong: rgba(148, 163, 184, 0.34);
+
+            --text-main: #f8fafc;
+            --text-sub: #cbd5e1;
+            --text-muted: #94a3b8;
+
+            --primary: #38bdf8;
+            --primary-text: #061321;
+            --danger: #f43f5e;
+            --success: #10b981;
+            --warning: #f59e0b;
+
+            --shadow-card: 0 6px 18px rgba(0, 0, 0, 0.35);
+            --shadow-modal: 0 20px 50px rgba(0, 0, 0, 0.65);
+        }
+
+        [data-theme="light"] {
+            --bg-page: #e2e8f0;
+            --bg-app: #f8fafc;
+            --bg-surface: #ffffff;
+            --bg-surface-2: #f1f5f9;
+            --bg-surface-hover: #e2e8f0;
+            --bg-header: rgba(248, 250, 252, 0.92);
+            --bg-dock: rgba(255, 255, 255, 0.96);
+            --bg-input: #f1f5f9;
+
+            --border-subtle: rgba(15, 23, 42, 0.10);
+            --border-strong: rgba(15, 23, 42, 0.22);
+
+            --text-main: #0f172a;
+            --text-sub: #334155;
+            --text-muted: #64748b;
+
+            --primary: #0284c7;
+            --primary-text: #ffffff;
+            --danger: #e11d48;
+            --success: #059669;
+            --warning: #d97706;
+
+            --shadow-card: 0 4px 14px rgba(15, 23, 42, 0.07);
+            --shadow-modal: 0 20px 45px rgba(15, 23, 42, 0.22);
+        }
+
+        /* =========================================================
+           2. ベース＆スマホ高速タップ最適化
+        ========================================================= */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            height: 100%;
+            background-color: var(--bg-page);
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+            overscroll-behavior-y: none;
+            -webkit-user-select: none;
+            user-select: none;
+            touch-action: manipulation;
+        }
+
+        input, textarea {
+            -webkit-user-select: text;
+            user-select: text;
+            font-family: inherit;
+        }
+
+        button {
+            font-family: inherit;
+            color: inherit;
+            background: none;
+            border: none;
+            cursor: pointer;
+            touch-action: manipulation;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        button:disabled {
+            opacity: 0.38;
+            cursor: not-allowed;
+        }
+
+        .num {
+            font-variant-numeric: tabular-nums;
+            font-feature-settings: "tnum" 1;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+        }
+
+        /* =========================================================
+           3. アプリシェル＆ヘッダー
+        ========================================================= */
+        .app-shell {
+            width: 100%;
+            max-width: 560px;
+            min-height: 100vh;
+            margin: 0 auto;
+            background: var(--bg-app);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            padding-left: env(safe-area-inset-left);
+            padding-right: env(safe-area-inset-right);
+        }
+
+        @media (min-width: 600px) {
+            .app-shell {
+                min-height: calc(100vh - 24px);
+                margin: 12px auto;
+                border-radius: 28px;
+                border: 1px solid var(--border-subtle);
+                box-shadow: var(--shadow-modal);
+                overflow: hidden;
+            }
+        }
+
+        .app-header {
+            position: sticky;
+            top: 0;
+            z-index: 30;
+            background: var(--bg-header);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border-subtle);
+            padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+
+        .brand-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #0ea5e9, #6366f1);
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: 15px;
+            flex-shrink: 0;
+            box-shadow: 0 3px 10px rgba(14, 165, 233, 0.35);
+        }
+
+        .brand-title {
+            font-size: 14px;
+            font-weight: 800;
+            letter-spacing: -0.01em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-shrink: 0;
+        }
+
+        .icon-btn {
+            height: 34px;
+            min-width: 34px;
+            padding: 0 8px;
+            border-radius: 10px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            font-size: 13px;
+            font-weight: 700;
+            transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+        }
+
+        .icon-btn:active {
+            transform: scale(0.92);
+        }
+
+        .icon-btn.active {
+            background: rgba(56, 189, 248, 0.18);
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        .icon-btn.locked {
+            background: rgba(245, 158, 11, 0.2);
+            border-color: var(--warning);
+            color: var(--warning);
+        }
+
+        /* =========================================================
+           4. ボード（グループ）タブバー
+        ========================================================= */
+        .board-bar {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 14px;
+            overflow-x: auto;
+            scrollbar-width: none;
+            border-bottom: 1px solid var(--border-subtle);
+            background: var(--bg-app);
+        }
+
+        .board-bar::-webkit-scrollbar {
+            display: none;
+        }
+
+        .board-tab {
+            flex-shrink: 0;
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+            background: var(--bg-surface);
+            color: var(--text-muted);
+            border: 1px solid var(--border-subtle);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.15s ease;
+        }
+
+        .board-tab.active {
+            background: var(--primary);
+            color: var(--primary-text);
+            border-color: var(--primary);
+        }
+
+        .board-tab-add {
+            flex-shrink: 0;
+            width: 30px;
+            height: 30px;
+            border-radius: 999px;
+            background: var(--bg-surface);
+            border: 1px dashed var(--border-strong);
+            color: var(--text-sub);
+            font-size: 16px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .board-tab-edit {
+            flex-shrink: 0;
+            padding: 5px 9px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted);
+            background: transparent;
+            border: 1px solid var(--border-subtle);
+            margin-left: auto;
+        }
+
+        /* =========================================================
+           5. リアルタイム集計ダッシュボード
+        ========================================================= */
+        .dashboard {
+            margin: 12px 14px 8px;
+            padding: 14px;
+            border-radius: 20px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            box-shadow: var(--shadow-card);
+        }
+
+        .dash-top {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .dash-total-label {
+            font-size: 11px;
+            font-weight: 800;
+            color: var(--text-muted);
+            letter-spacing: 0.08em;
+            margin-bottom: 2px;
+        }
+
+        .dash-total-value {
+            font-size: 36px;
+            font-weight: 900;
+            line-height: 1;
+            letter-spacing: -0.03em;
+            color: var(--text-main);
+        }
+
+        .dash-actions {
+            display: flex;
+            gap: 6px;
+        }
+
+        .pill-btn {
+            height: 32px;
+            padding: 0 11px;
+            border-radius: 10px;
+            font-size: 12px;
+            font-weight: 700;
+            background: var(--bg-surface-2);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-sub);
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            transition: transform 0.1s ease;
+        }
+
+        .pill-btn:active {
+            transform: scale(0.94);
+        }
+
+        .pill-btn.danger {
+            color: var(--danger);
+        }
+
+        .dash-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .stat-box {
+            background: var(--bg-surface-2);
+            border-radius: 12px;
+            padding: 7px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .stat-label {
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--text-muted);
+        }
+
+        .stat-val {
+            font-size: 15px;
+            font-weight: 800;
+            color: var(--text-main);
+        }
+
+        /* 構成比スタックバー */
+        .stack-bar {
+            width: 100%;
+            height: 10px;
+            border-radius: 999px;
+            background: var(--bg-surface-2);
+            overflow: hidden;
+            display: flex;
+            gap: 2px;
+        }
+
+        .stack-seg {
+            height: 100%;
+            transition: width 0.25s ease;
+            min-width: 0;
+        }
+
+        /* =========================================================
+           6. カウンターグリッド＆カード
+        ========================================================= */
+        .main-content {
+            flex: 1;
+            padding: 6px 14px calc(98px + env(safe-area-inset-bottom));
+        }
+
+        .batch-hint {
+            margin-bottom: 10px;
+            padding: 8px 12px;
+            border-radius: 12px;
+            background: rgba(56, 189, 248, 0.14);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .batch-hint-btn {
+            font-size: 11px;
+            font-weight: 800;
+            padding: 4px 9px;
+            border-radius: 8px;
+            background: var(--primary);
+            color: var(--primary-text);
+        }
+
+        .counter-grid {
+            display: grid;
+            gap: 10px;
+        }
+
+        .counter-grid.cols-1 { grid-template-columns: 1fr; }
+        .counter-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .counter-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+
+        .counter-card {
+            position: relative;
+            background: var(--bg-surface);
+            border: 1.5px solid var(--border-subtle);
+            border-radius: 18px;
+            padding: 11px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            box-shadow: var(--shadow-card);
+            overflow: hidden;
+            transition: transform 0.08s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .counter-card::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: var(--c-accent, #38bdf8);
+        }
+
+        .counter-card.selected {
+            border-color: var(--c-accent, #38bdf8);
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-accent, #38bdf8) 35%, transparent);
+        }
+
+        .counter-card.pulse {
+            transform: scale(0.965);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .card-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+            flex: 1;
+        }
+
+        .select-check {
+            width: 20px;
+            height: 20px;
+            border-radius: 6px;
+            border: 2px solid var(--border-strong);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: 900;
+            flex-shrink: 0;
+            color: #fff;
+            background: transparent;
+        }
+
+        .counter-card.selected .select-check {
+            background: var(--c-accent, #38bdf8);
+            border-color: var(--c-accent, #38bdf8);
+        }
+
+        .color-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 999px;
+            background: var(--c-accent, #38bdf8);
+            flex-shrink: 0;
+        }
+
+        .card-name {
+            font-size: 13px;
+            font-weight: 800;
+            color: var(--text-main);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .card-gear {
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            background: var(--bg-surface-2);
+            color: var(--text-muted);
+            font-size: 13px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        /* 数値表示タップエリア（カード中央をタップしても＋カウント可能） */
+        .card-value-zone {
+            text-align: center;
+            padding: 6px 4px;
+            border-radius: 12px;
+            background: var(--bg-surface-2);
+            cursor: pointer;
+            transition: background 0.1s ease;
+        }
+
+        .card-value-zone:active {
+            background: var(--bg-surface-hover);
+        }
+
+        .card-value {
+            font-size: 32px;
+            font-weight: 900;
+            line-height: 1.05;
+            color: var(--text-main);
+            word-break: break-all;
+        }
+
+        .counter-grid.cols-3 .card-value {
+            font-size: 24px;
+        }
+
+        .counter-grid.cols-1 .card-value {
+            font-size: 40px;
+        }
+
+        .card-meta {
+            margin-top: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted);
+        }
+
+        .goal-badge {
+            color: var(--success);
+            font-weight: 800;
+        }
+
+        /* 目標進捗バー */
+        .goal-track {
+            width: 100%;
+            height: 5px;
+            border-radius: 999px;
+            background: var(--bg-surface-2);
+            overflow: hidden;
+        }
+
+        .goal-fill {
+            height: 100%;
+            border-radius: 999px;
+            background: var(--c-accent, #38bdf8);
+            transition: width 0.25s ease;
+        }
+
+        /* ＋ / － 操作ボタン行 */
+        .card-controls {
+            display: grid;
+            grid-template-columns: 1fr 2.2fr;
+            gap: 7px;
+        }
+
+        .counter-grid.cols-3 .card-controls {
+            grid-template-columns: 1fr 1.6fr;
+            gap: 5px;
+        }
+
+        .btn-minus, .btn-plus {
+            height: 44px;
+            border-radius: 12px;
+            font-weight: 900;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            transition: transform 0.07s ease, filter 0.1s ease;
+        }
+
+        .counter-grid.cols-3 .btn-minus,
+        .counter-grid.cols-3 .btn-plus {
+            height: 38px;
+            font-size: 13px;
+        }
+
+        .btn-minus {
+            background: var(--bg-surface-2);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-sub);
+            font-size: 18px;
+        }
+
+        .btn-plus {
+            background: var(--c-accent, #38bdf8);
+            color: #ffffff;
+            font-size: 17px;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+            box-shadow: 0 4px 12px color-mix(in srgb, var(--c-accent, #38bdf8) 32%, transparent);
+        }
+
+        .btn-minus:active, .btn-plus:active {
+            transform: scale(0.93);
+            filter: brightness(1.08);
+        }
+
+        /* =========================================================
+           7. 下部固定スマート操作バー（同時操作・Undo・追加）
+        ========================================================= */
+        .bottom-dock {
+            position: fixed;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100%;
+            max-width: 560px;
+            z-index: 35;
+            background: var(--bg-dock);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-top: 1px solid var(--border-subtle);
+            padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 6px;
+        }
+
+        .dock-btn {
+            height: 48px;
+            border-radius: 14px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            font-size: 10px;
+            font-weight: 800;
+            color: var(--text-sub);
+            transition: transform 0.08s ease, background 0.15s ease;
+        }
+
+        .dock-btn:active {
+            transform: scale(0.93);
+        }
+
+        .dock-btn .dock-ico {
+            font-size: 16px;
+            line-height: 1;
+        }
+
+        .dock-btn.active {
+            background: rgba(56, 189, 248, 0.2);
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        .dock-btn.primary {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: var(--primary-text);
+        }
+
+        /* =========================================================
+           8. モーダル＆トースト
+        ========================================================= */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 60;
+            background: rgba(2, 6, 23, 0.72);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .modal-backdrop.hidden {
+            display: none;
+        }
+
+        .modal-card {
+            width: 100%;
+            max-width: 400px;
+            max-height: 88vh;
+            overflow-y: auto;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-strong);
+            border-radius: 24px;
+            padding: 18px;
+            box-shadow: var(--shadow-modal);
+            color: var(--text-main);
+        }
+
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 14px;
+        }
+
+        .modal-title {
+            font-size: 16px;
+            font-weight: 800;
+        }
+
+        .modal-close {
+            width: 32px;
+            height: 32px;
+            border-radius: 10px;
+            background: var(--bg-surface-2);
+            font-size: 14px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .field {
+            margin-bottom: 13px;
+        }
+
+        .field-label {
+            display: block;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+
+        .text-input {
+            width: 100%;
+            height: 42px;
+            border-radius: 12px;
+            background: var(--bg-input);
+            border: 1.5px solid var(--border-subtle);
+            color: var(--text-main);
+            padding: 0 12px;
+            font-size: 14px;
+            font-weight: 700;
+            outline: none;
+        }
+
+        .text-input:focus {
+            border-color: var(--primary);
+        }
+
+        .color-picker {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 8px;
+        }
+
+        .color-swatch {
+            aspect-ratio: 1;
+            border-radius: 999px;
+            border: 3px solid transparent;
+            transition: transform 0.1s ease;
+        }
+
+        .color-swatch.selected {
+            border-color: var(--text-main);
+            transform: scale(1.12);
+        }
+
+        .chip-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 6px;
+        }
+
+        .step-chip {
+            padding: 5px 10px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 800;
+            background: var(--bg-surface-2);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-sub);
+        }
+
+        .step-chip.active {
+            background: var(--primary);
+            color: var(--primary-text);
+            border-color: var(--primary);
+        }
+
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 12px;
+            border-radius: 12px;
+            background: var(--bg-surface-2);
+            font-size: 13px;
+            font-weight: 700;
+            margin-bottom: 12px;
+        }
+
+        .modal-btn-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .btn-full {
+            height: 44px;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            background: var(--bg-surface-2);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-main);
+        }
+
+        .btn-full.primary {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: var(--primary-text);
+        }
+
+        .btn-full.danger {
+            background: rgba(244, 63, 94, 0.14);
+            border-color: rgba(244, 63, 94, 0.35);
+            color: var(--danger);
+        }
+
+        .toast {
+            position: fixed;
+            top: calc(64px + env(safe-area-inset-top));
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 80;
+            background: var(--text-main);
+            color: var(--bg-app);
+            padding: 9px 16px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 800;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+            pointer-events: none;
+            white-space: nowrap;
+            animation: toastIn 0.2s ease-out;
+        }
+
+        @keyframes toastIn {
+            from { opacity: 0; transform: translate(-50%, -8px); }
+            to { opacity: 1; transform: translate(-50%, 0); }
+        }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+    <div class="app-shell">
+        <!-- ヘッダー -->
+        <header class="app-header">
+            <div class="brand">
+                <div class="brand-icon num">01</div>
+                <div class="brand-title">マルチカウンター</div>
+            </div>
+            <div class="header-actions">
+                <button type="button" id="btn-layout" class="icon-btn" title="列数を切替">2列</button>
+                <button type="button" id="btn-sound" class="icon-btn" title="サウンドON/OFF">🔊</button>
+                <button type="button" id="btn-vibe" class="icon-btn" title="バイブレーションON/OFF">📳</button>
+                <button type="button" id="btn-lock" class="icon-btn" title="誤操作ロック">🔓</button>
+                <button type="button" id="btn-theme" class="icon-btn" title="ダーク/ライト切替">☀️</button>
+            </div>
+        </header>
+
+        <!-- ボードタブ -->
+        <nav class="board-bar" id="board-bar" aria-label="ボード切替"></nav>
+
+        <!-- リアルタイム集計ダッシュボード -->
+        <section class="dashboard" aria-label="リアルタイム集計">
+            <div class="dash-top">
+                <div>
+                    <div class="dash-total-label">TOTAL（合計）</div>
+                    <div class="dash-total-value num" id="dash-total">0</div>
+                </div>
+                <div class="dash-actions">
+                    <button type="button" id="btn-copy" class="pill-btn">📋 コピー</button>
+                    <button type="button" id="btn-reset-all" class="pill-btn danger">↺ 全リセット</button>
+                </div>
+            </div>
+
+            <div class="dash-stats">
+                <div class="stat-box">
+                    <span class="stat-label">カウンター数</span>
+                    <span class="stat-val num" id="dash-count">0</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">最大値</span>
+                    <span class="stat-val num" id="dash-max">0</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">平均値</span>
+                    <span class="stat-val num" id="dash-avg">0</span>
+                </div>
+            </div>
+
+            <!-- 色分け構成比スタックバー -->
+            <div class="stack-bar" id="dash-stack-bar" aria-label="構成比バー"></div>
+        </section>
+
+        <!-- メイン：カウンター一覧 -->
+        <main class="main-content">
+            <div id="batch-hint" class="batch-hint hidden">
+                <span id="batch-hint-text">同時操作モード：対象をタップして選択（0件）</span>
+                <div style="display:flex; gap:5px;">
+                    <button type="button" id="btn-select-all" class="batch-hint-btn">全選択</button>
+                    <button type="button" id="btn-batch-reset" class="batch-hint-btn" style="background:var(--danger); color:#fff;">選択0</button>
+                </div>
+            </div>
+
+            <div id="counter-grid" class="counter-grid cols-2"></div>
+        </main>
+
+        <!-- 下部固定スマート操作バー -->
+        <footer class="bottom-dock" aria-label="スマート操作バー">
+            <button type="button" id="dock-batch-toggle" class="dock-btn">
+                <span class="dock-ico">☑️</span>
+                <span>同時選択</span>
+            </button>
+            <button type="button" id="dock-mass-minus" class="dock-btn">
+                <span class="dock-ico num">−</span>
+                <span id="dock-minus-label">全員−1</span>
+            </button>
+            <button type="button" id="dock-mass-plus" class="dock-btn primary">
+                <span class="dock-ico num">＋</span>
+                <span id="dock-plus-label">全員＋1</span>
+            </button>
+            <button type="button" id="dock-undo" class="dock-btn">
+                <span class="dock-ico">↩</span>
+                <span>戻す</span>
+            </button>
+            <button type="button" id="dock-add" class="dock-btn">
+                <span class="dock-ico">＋</span>
+                <span>追加</span>
+            </button>
+        </footer>
+    </div>
+
+    <!-- トースト表示用 -->
+    <div id="toast-root"></div>
+
+    <!-- =========================================================
+         モーダル1：個別カウンター編集 / 新規追加
+    ========================================================= -->
+    <div id="counter-modal" class="modal-backdrop hidden">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 class="modal-title" id="counter-modal-title">カウンター設定</h2>
+                <button type="button" class="modal-close" data-close-modal>✕</button>
+            </div>
+
+            <form id="counter-form">
+                <div class="field">
+                    <label class="field-label" for="cf-name">カウンター名</label>
+                    <input type="text" id="cf-name" class="text-input" maxlength="20" required placeholder="例：男性、商品A、1セット目">
+                </div>
+
+                <div class="field">
+                    <span class="field-label">カラーアクセント</span>
+                    <div class="color-picker" id="cf-colors"></div>
+                </div>
+
+                <div class="field">
+                    <label class="field-label" for="cf-value">現在値（直接入力）</label>
+                    <input type="number" id="cf-value" class="text-input num" step="any" required>
+                </div>
+
+                <div class="field">
+                    <label class="field-label" for="cf-step">増減ステップ</label>
+                    <div class="chip-row" id="cf-step-chips">
+                        <button type="button" class="step-chip" data-step="1">+1</button>
+                        <button type="button" class="step-chip" data-step="2">+2</button>
+                        <button type="button" class="step-chip" data-step="5">+5</button>
+                        <button type="button" class="step-chip" data-step="10">+10</button>
+                        <button type="button" class="step-chip" data-step="100">+100</button>
+                    </div>
+                    <input type="number" id="cf-step" class="text-input num" min="0.01" step="any" required>
+                </div>
+
+                <div class="field">
+                    <label class="field-label" for="cf-goal">目標値（任意・空欄でなし）</label>
+                    <input type="number" id="cf-goal" class="text-input num" min="1" step="any" placeholder="例：100">
+                </div>
+
+                <label class="toggle-row">
+                    <span>マイナス値を許可する</span>
+                    <input type="checkbox" id="cf-allow-neg" style="width:18px; height:18px;">
+                </label>
+
+                <div id="cf-extra-actions" style="margin-bottom:10px;">
+                    <div class="modal-btn-row" style="margin-top:0;">
+                        <button type="button" id="cf-move-prev" class="btn-full">← 前へ</button>
+                        <button type="button" id="cf-move-next" class="btn-full">後ろへ →</button>
+                    </div>
+                    <div class="modal-btn-row">
+                        <button type="button" id="cf-reset-one" class="btn-full">↺ 0にリセット</button>
+                        <button type="button" id="cf-delete" class="btn-full danger">🗑️ 削除</button>
+                    </div>
+                </div>
+
+                <div class="modal-btn-row">
+                    <button type="button" class="btn-full" data-close-modal>キャンセル</button>
+                    <button type="submit" class="btn-full primary">保存する</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         モーダル2：ボード編集
+    ========================================================= -->
+    <div id="board-modal" class="modal-backdrop hidden">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 class="modal-title">ボード設定</h2>
+                <button type="button" class="modal-close" data-close-modal>✕</button>
+            </div>
+            <form id="board-form">
+                <div class="field">
+                    <label class="field-label" for="bf-name">ボード名</label>
+                    <input type="text" id="bf-name" class="text-input" maxlength="16" required>
+                </div>
+                <div class="modal-btn-row">
+                    <button type="button" id="bf-delete" class="btn-full danger">🗑️ ボード削除</button>
+                    <button type="submit" class="btn-full primary">保存する</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         モーダル3：確認ダイアログ（全リセット・選択リセット）
+    ========================================================= -->
+    <div id="confirm-modal" class="modal-backdrop hidden">
+        <div class="modal-card" style="text-align:center;">
+            <h2 class="modal-title" id="confirm-title" style="margin-bottom:8px;">確認</h2>
+            <p id="confirm-desc" style="font-size:13px; color:var(--text-sub); line-height:1.5; margin-bottom:16px;"></p>
+            <div class="modal-btn-row">
+                <button type="button" class="btn-full" data-close-modal>キャンセル</button>
+                <button type="button" id="confirm-ok" class="btn-full danger">実行する</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // =========================================================
+            // 1. 定数＆安全なストレージラッパー
+            // =========================================================
+            const STORAGE_KEY = 'multi_digital_counter_v1';
+            const MAX_UNDO = 30;
+            const COLORS = [
+                { id: 'cyan', hex: '#06b6d4', label: 'シアン' },
+                { id: 'emerald', hex: '#10b981', label: 'エメラルド' },
+                { id: 'amber', hex: '#f59e0b', label: 'アンバー' },
+                { id: 'rose', hex: '#f43f5e', label: 'ローズ' },
+                { id: 'violet', hex: '#8b5cf6', label: 'バイオレット' },
+                { id: 'blue', hex: '#3b82f6', label: 'ブルー' },
+                { id: 'orange', hex: '#f97316', label: 'オレンジ' },
+                { id: 'slate', hex: '#64748b', label: 'スレート' }
+            ];
+
+            const memStore = {};
+            const safeStorage = {
+                get(k) {
+                    try { return window.localStorage.getItem(k); }
+                    catch (e) { return Object.prototype.hasOwnProperty.call(memStore, k) ? memStore[k] : null; }
+                },
+                set(k, v) {
+                    memStore[k] = v;
+                    try { window.localStorage.setItem(k, v); } catch (e) {}
+                }
+            };
+
+            function uid(prefix) {
+                return prefix + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+            }
+
+            function getColorHex(colorId) {
+                const found = COLORS.find(c => c.id === colorId);
+                return found ? found.hex : COLORS[0].hex;
+            }
+
+            function formatNum(n) {
+                const num = Number(n) || 0;
+                return Number.isInteger(num)
+                    ? num.toLocaleString('ja-JP')
+                    : Number(num.toFixed(2)).toLocaleString('ja-JP');
+            }
+
+            // =========================================================
+            // 2. 動的PWAマニフェスト（https公開時のみ）
+            // =========================================================
+            function injectManifest() {
+                try {
+                    if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+                    const iconUrl = new URL('./icon.png', location.href).href;
+                    const startUrl = new URL('./', location.href).href;
+                    const manifest = {
+                        name: 'マルチ・デジタルカウンター',
+                        short_name: 'マルチカウンター',
+                        start_url: startUrl,
+                        display: 'standalone',
+                        background_color: '#0b1120',
+                        theme_color: '#0b1120',
+                        icons: [
+                            { src: iconUrl, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+                            { src: iconUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+                        ]
+                    };
+                    const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+                    const link = document.createElement('link');
+                    link.rel = 'manifest';
+                    link.href = URL.createObjectURL(blob);
+                    document.head.appendChild(link);
+                } catch (e) {}
+            }
+
+            // =========================================================
+            // 3. 初期データ＆永続化
+            // =========================================================
+            function createDefaultState() {
+                return {
+                    theme: 'dark',
+                    cols: 2,
+                    sound: true,
+                    vibe: true,
+                    locked: false,
+                    activeBoardId: 'board_1',
+                    boards: [
+                        {
+                            id: 'board_1',
+                            name: 'ボード 1',
+                            counters: [
+                                { id: 'c_1', name: 'A', value: 0, step: 1, goal: null, allowNeg: false, color: 'cyan' },
+                                { id: 'c_2', name: 'B', value: 0, step: 1, goal: null, allowNeg: false, color: 'emerald' },
+                                { id: 'c_3', name: 'C', value: 0, step: 1, goal: null, allowNeg: false, color: 'amber' },
+                                { id: 'c_4', name: 'D', value: 0, step: 1, goal: null, allowNeg: false, color: 'rose' }
+                            ]
+                        },
+                        {
+                            id: 'board_2',
+                            name: 'ボード 2',
+                            counters: [
+                                { id: 'c_5', name: 'グループ 1', value: 0, step: 1, goal: 50, allowNeg: false, color: 'violet' },
+                                { id: 'c_6', name: 'グループ 2', value: 0, step: 1, goal: 50, allowNeg: false, color: 'blue' }
+                            ]
+                        }
+                    ]
+                };
+            }
+
+            function loadState() {
+                try {
+                    const raw = safeStorage.get(STORAGE_KEY);
+                    if (!raw) return createDefaultState();
+                    const parsed = JSON.parse(raw);
+                    if (!Array.isArray(parsed.boards) || parsed.boards.length === 0) return createDefaultState();
+                    return { ...createDefaultState(), ...parsed };
+                } catch (e) {
+                    return createDefaultState();
+                }
+            }
+
+            let state = loadState();
+            let batchMode = false;
+            let selectedIds = new Set();
+            let undoStack = []; // { boardId, snapshot }
+            let editingCounterId = null;
+            let selectedModalColor = 'cyan';
+            let confirmCallback = null;
+            let audioCtx = null;
+
+            function saveState() {
+                try { safeStorage.set(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+            }
+
+            function getActiveBoard() {
+                let b = state.boards.find(x => x.id === state.activeBoardId);
+                if (!b) {
+                    b = state.boards[0];
+                    state.activeBoardId = b.id;
+                }
+                return b;
+            }
+
+            // =========================================================
+            // 4. サウンド＆バイブレーション＆トースト
+            // =========================================================
+            function playTone(type) {
+                if (!state.sound) return;
+                try {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    if (!AC) return;
+                    if (!audioCtx) audioCtx = new AC();
+                    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+                    const now = audioCtx.currentTime;
+
+                    if (type === 'goal') {
+                        [880, 1174.66, 1318.51].forEach((freq, i) => {
+                            const osc = audioCtx.createOscillator();
+                            const gain = audioCtx.createGain();
+                            osc.type = 'sine';
+                            osc.frequency.setValueAtTime(freq, now + i * 0.07);
+                            gain.gain.setValueAtTime(0.001, now + i * 0.07);
+                            gain.gain.exponentialRampToValueAtTime(0.14, now + i * 0.07 + 0.01);
+                            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.22);
+                            osc.connect(gain);
+                            gain.connect(audioCtx.destination);
+                            osc.start(now + i * 0.07);
+                            osc.stop(now + i * 0.07 + 0.24);
+                        });
+                        return;
+                    }
+
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(type === 'plus' ? 740 : 410, now);
+                    gain.gain.setValueAtTime(0.001, now);
+                    gain.gain.exponentialRampToValueAtTime(0.11, now + 0.008);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.06);
+                } catch (e) {}
+            }
+
+            function vibrate(ms) {
+                if (!state.vibe) return;
+                try {
+                    if (navigator.vibrate) navigator.vibrate(ms || 12);
+                } catch (e) {}
+            }
+
+            let toastTimer = null;
+            function showToast(msg) {
+                const root = document.getElementById('toast-root');
+                root.innerHTML = '';
+                const div = document.createElement('div');
+                div.className = 'toast';
+                div.textContent = msg;
+                root.appendChild(div);
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => { root.innerHTML = ''; }, 1800);
+            }
+
+            // =========================================================
+            // 5. Undo管理
+            // =========================================================
+            function pushUndo() {
+                const board = getActiveBoard();
+                undoStack.push({
+                    boardId: board.id,
+                    snapshot: JSON.parse(JSON.stringify(board.counters))
+                });
+                if (undoStack.length > MAX_UNDO) undoStack.shift();
+                updateDockUI();
+            }
+
+            function performUndo() {
+                if (undoStack.length === 0) return;
+                const entry = undoStack.pop();
+                const board = state.boards.find(b => b.id === entry.boardId);
+                if (board) {
+                    board.counters = entry.snapshot;
+                    state.activeBoardId = board.id;
+                    saveState();
+                    renderAll();
+                    playTone('minus');
+                    vibrate(10);
+                    showToast('直前の操作を戻しました');
+                }
+                updateDockUI();
+            }
+
+            // =========================================================
+            // 6. カウント操作ロジック（個別・一括・目標達成判定）
+            // =========================================================
+            function adjustCounter(counterId, direction) {
+                const board = getActiveBoard();
+                const c = board.counters.find(item => item.id === counterId);
+                if (!c) return;
+
+                const step = Number(c.step) || 1;
+                const prev = Number(c.value) || 0;
+                let next = Number((prev + step * direction).toFixed(4));
+                if (!c.allowNeg && next < 0) next = 0;
+                if (next === prev) return;
+
+                pushUndo();
+                c.value = next;
+                saveState();
+
+                const hitGoal = c.goal !== null && c.goal !== '' && prev < Number(c.goal) && next >= Number(c.goal);
+                playTone(hitGoal ? 'goal' : (direction > 0 ? 'plus' : 'minus'));
+                vibrate(hitGoal ? 25 : 12);
+                if (hitGoal) showToast(`🎉「${c.name}」が目標 ${formatNum(c.goal)} を達成！`);
+
+                renderDashboard();
+                renderCardElement(c);
+                // 割合表示更新のため他カードの割合も更新
+                updateAllCardPercentages();
+                pulseCard(counterId);
+            }
+
+            function adjustBatch(direction) {
+                const board = getActiveBoard();
+                const targets = batchMode
+                    ? board.counters.filter(c => selectedIds.has(c.id))
+                    : board.counters;
+
+                if (targets.length === 0) {
+                    showToast('対象のカウンターを選択してください');
+                    return;
+                }
+
+                pushUndo();
+                let goalHits = [];
+                targets.forEach(c => {
+                    const step = Number(c.step) || 1;
+                    const prev = Number(c.value) || 0;
+                    let next = Number((prev + step * direction).toFixed(4));
+                    if (!c.allowNeg && next < 0) next = 0;
+                    c.value = next;
+                    if (c.goal !== null && c.goal !== '' && prev < Number(c.goal) && next >= Number(c.goal)) {
+                        goalHits.push(c.name);
+                    }
+                });
+
+                saveState();
+                playTone(goalHits.length > 0 ? 'goal' : (direction > 0 ? 'plus' : 'minus'));
+                vibrate(15);
+                if (goalHits.length > 0) showToast(`🎉 目標達成：${goalHits.join('・')}`);
+                renderAll();
+            }
+
+            function pulseCard(counterId) {
+                const el = document.querySelector(`.counter-card[data-id="${counterId}"]`);
+                if (!el) return;
+                el.classList.remove('pulse');
+                void el.offsetWidth;
+                el.classList.add('pulse');
+                setTimeout(() => el.classList.remove('pulse'), 90);
+            }
+
+            // =========================================================
+            // 7. 描画関数群
+            // =========================================================
+            function applyTheme() {
+                document.documentElement.setAttribute('data-theme', state.theme);
+                const meta = document.getElementById('theme-color-meta');
+                if (meta) meta.setAttribute('content', state.theme === 'dark' ? '#0b1120' : '#f8fafc');
+                document.getElementById('btn-theme').textContent = state.theme === 'dark' ? '☀️' : '🌙';
+            }
+
+            function updateHeaderUI() {
+                document.getElementById('btn-layout').textContent = `${state.cols}列`;
+                const btnSound = document.getElementById('btn-sound');
+                btnSound.textContent = state.sound ? '🔊' : '🔇';
+                btnSound.classList.toggle('active', state.sound);
+
+                const btnVibe = document.getElementById('btn-vibe');
+                btnVibe.textContent = state.vibe ? '📳' : '📴';
+                btnVibe.classList.toggle('active', state.vibe);
+
+                const btnLock = document.getElementById('btn-lock');
+                btnLock.textContent = state.locked ? '🔒' : '🔓';
+                btnLock.classList.toggle('locked', state.locked);
+
+                document.getElementById('btn-reset-all').disabled = state.locked;
+                document.getElementById('dock-add').disabled = state.locked;
+            }
+
+            function updateDockUI() {
+                const btnBatch = document.getElementById('dock-batch-toggle');
+                btnBatch.classList.toggle('active', batchMode);
+
+                const count = selectedIds.size;
+                document.getElementById('dock-minus-label').textContent = batchMode ? `選択−(${count})` : '全員−';
+                document.getElementById('dock-plus-label').textContent = batchMode ? `選択＋(${count})` : '全員＋';
+                document.getElementById('dock-undo').disabled = undoStack.length === 0;
+
+                const hint = document.getElementById('batch-hint');
+                hint.classList.toggle('hidden', !batchMode);
+                if (batchMode) {
+                    document.getElementById('batch-hint-text').textContent = `同時操作モード：選択中 ${count}件`;
+                }
+            }
+
+            function renderBoards() {
+                const bar = document.getElementById('board-bar');
+                bar.innerHTML = '';
+                state.boards.forEach(b => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'board-tab' + (b.id === state.activeBoardId ? ' active' : '');
+                    btn.textContent = b.name;
+                    btn.addEventListener('click', () => {
+                        state.activeBoardId = b.id;
+                        selectedIds.clear();
+                        saveState();
+                        renderAll();
+                    });
+                    bar.appendChild(btn);
+                });
+
+                if (!state.locked) {
+                    const addBtn = document.createElement('button');
+                    addBtn.type = 'button';
+                    addBtn.className = 'board-tab-add';
+                    addBtn.textContent = '＋';
+                    addBtn.title = 'ボードを追加';
+                    addBtn.addEventListener('click', () => {
+                        const num = state.boards.length + 1;
+                        const newBoard = {
+                            id: uid('board'),
+                            name: `ボード ${num}`,
+                            counters: [
+                                { id: uid('c'), name: 'A', value: 0, step: 1, goal: null, allowNeg: false, color: 'cyan' },
+                                { id: uid('c'), name: 'B', value: 0, step: 1, goal: null, allowNeg: false, color: 'emerald' }
+                            ]
+                        };
+                        state.boards.push(newBoard);
+                        state.activeBoardId = newBoard.id;
+                        selectedIds.clear();
+                        saveState();
+                        renderAll();
+                        showToast(`「${newBoard.name}」を追加しました`);
+                    });
+                    bar.appendChild(addBtn);
+
+                    const editBtn = document.createElement('button');
+                    editBtn.type = 'button';
+                    editBtn.className = 'board-tab-edit';
+                    editBtn.textContent = '✎ ボード編集';
+                    editBtn.addEventListener('click', openBoardModal);
+                    bar.appendChild(editBtn);
+                }
+            }
+
+            function renderDashboard() {
+                const board = getActiveBoard();
+                const list = board.counters;
+                const total = list.reduce((s, c) => s + (Number(c.value) || 0), 0);
+                const maxVal = list.length ? Math.max(...list.map(c => Number(c.value) || 0)) : 0;
+                const avgVal = list.length ? total / list.length : 0;
+
+                document.getElementById('dash-total').textContent = formatNum(total);
+                document.getElementById('dash-count').textContent = String(list.length);
+                document.getElementById('dash-max').textContent = formatNum(maxVal);
+                document.getElementById('dash-avg').textContent = formatNum(avgVal);
+
+                // 構成比スタックバー（正の値のみ集計）
+                const posTotal = list.reduce((s, c) => s + Math.max(0, Number(c.value) || 0), 0);
+                const stackBar = document.getElementById('dash-stack-bar');
+                stackBar.innerHTML = '';
+                if (posTotal > 0) {
+                    list.forEach(c => {
+                        const v = Math.max(0, Number(c.value) || 0);
+                        if (v <= 0) return;
+                        const seg = document.createElement('div');
+                        seg.className = 'stack-seg';
+                        seg.style.width = `${(v / posTotal) * 100}%`;
+                        seg.style.backgroundColor = getColorHex(c.color);
+                        stackBar.appendChild(seg);
+                    });
+                }
+            }
+
+            function getSharePercent(c) {
+                const board = getActiveBoard();
+                const posTotal = board.counters.reduce((s, item) => s + Math.max(0, Number(item.value) || 0), 0);
+                const v = Math.max(0, Number(c.value) || 0);
+                if (posTotal <= 0) return '0.0%';
+                return `${((v / posTotal) * 100).toFixed(1)}%`;
+            }
+
+            function updateAllCardPercentages() {
+                const board = getActiveBoard();
+                board.counters.forEach(c => {
+                    const shareEl = document.querySelector(`.counter-card[data-id="${c.id}"] .js-share`);
+                    if (shareEl) shareEl.textContent = getSharePercent(c);
+                });
+            }
+
+            function renderCardElement(c) {
+                const card = document.querySelector(`.counter-card[data-id="${c.id}"]`);
+                if (!card) return;
+                const valEl = card.querySelector('.card-value');
+                if (valEl) valEl.textContent = formatNum(c.value);
+
+                const goalEl = card.querySelector('.js-goal-badge');
+                const fillEl = card.querySelector('.goal-fill');
+                if (c.goal !== null && c.goal !== '' && Number(c.goal) > 0) {
+                    const pct = Math.min(100, Math.max(0, (Number(c.value) / Number(c.goal)) * 100));
+                    if (fillEl) fillEl.style.width = `${pct}%`;
+                    if (goalEl) {
+                        const reached = Number(c.value) >= Number(c.goal);
+                        goalEl.textContent = reached ? '✓ 達成' : `/${formatNum(c.goal)}`;
+                        goalEl.classList.toggle('goal-badge', reached);
+                    }
+                }
+            }
+
+            function renderGrid() {
+                const grid = document.getElementById('counter-grid');
+                grid.className = `counter-grid cols-${state.cols}`;
+                grid.innerHTML = '';
+
+                const board = getActiveBoard();
+                board.counters.forEach(c => {
+                    const hex = getColorHex(c.color);
+                    const isSelected = batchMode && selectedIds.has(c.id);
+                    const hasGoal = c.goal !== null && c.goal !== '' && Number(c.goal) > 0;
+                    const goalPct = hasGoal ? Math.min(100, Math.max(0, (Number(c.value) / Number(c.goal)) * 100)) : 0;
+                    const reached = hasGoal && Number(c.value) >= Number(c.goal);
+
+                    const card = document.createElement('div');
+                    card.className = 'counter-card' + (isSelected ? ' selected' : '');
+                    card.dataset.id = c.id;
+                    card.style.setProperty('--c-accent', hex);
+
+                    card.innerHTML = `
+                        <div class="card-header">
+                            <div class="card-title-wrap">
+                                ${batchMode ? `<span class="select-check">${isSelected ? '✓' : ''}</span>` : `<span class="color-dot"></span>`}
+                                <span class="card-name"></span>
+                            </div>
+                            ${!state.locked ? `<button type="button" class="card-gear" data-action="edit" aria-label="設定">⚙️</button>` : ''}
+                        </div>
+                        <div class="card-value-zone" data-action="tap-zone" role="button" tabindex="0">
+                            <div class="card-value num">${formatNum(c.value)}</div>
+                            <div class="card-meta num">
+                                <span class="js-share">${getSharePercent(c)}</span>
+                                ${hasGoal ? `<span class="js-goal-badge ${reached ? 'goal-badge' : ''}">${reached ? '✓ 達成' : '/' + formatNum(c.goal)}</span>` : ''}
+                            </div>
+                        </div>
+                        ${hasGoal ? `<div class="goal-track"><div class="goal-fill" style="width:${goalPct}%"></div></div>` : ''}
+                        <div class="card-controls">
+                            <button type="button" class="btn-minus num" data-action="minus" aria-label="減らす">−</button>
+                            <button type="button" class="btn-plus num" data-action="plus" aria-label="増やす">＋${formatNum(c.step)}</button>
+                        </div>
+                    `;
+
+                    card.querySelector('.card-name').textContent = c.name;
+
+                    // マルチタッチ対応：pointerdownで複数指の同時タップを取りこぼしなく処理
+                    const bindFastTap = (el, handler) => {
+                        if (!el) return;
+                        el.addEventListener('pointerdown', (e) => {
+                            if (e.button && e.button !== 0) return;
+                            e.preventDefault();
+                            handler();
+                        });
+                    };
+
+                    if (batchMode) {
+                        card.addEventListener('pointerdown', (e) => {
+                            if (e.target.closest('[data-action="edit"]')) return;
+                            e.preventDefault();
+                            if (selectedIds.has(c.id)) selectedIds.delete(c.id);
+                            else selectedIds.add(c.id);
+                            vibrate(8);
+                            renderGrid();
+                            updateDockUI();
+                        });
+                    } else {
+                        bindFastTap(card.querySelector('[data-action="plus"]'), () => adjustCounter(c.id, 1));
+                        bindFastTap(card.querySelector('[data-action="minus"]'), () => adjustCounter(c.id, -1));
+                        bindFastTap(card.querySelector('[data-action="tap-zone"]'), () => adjustCounter(c.id, 1));
+                    }
+
+                    const gearBtn = card.querySelector('[data-action="edit"]');
+                    if (gearBtn) {
+                        gearBtn.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            openCounterModal(c.id);
+                        });
+                    }
+
+                    grid.appendChild(card);
+                });
+            }
+
+            function renderAll() {
+                applyTheme();
+                updateHeaderUI();
+                renderBoards();
+                renderDashboard();
+                renderGrid();
+                updateDockUI();
+            }
+
+            // =========================================================
+            // 8. 集計テキストコピー（iFrame対応フォールバック付き）
+            // =========================================================
+            function copySummary() {
+                const board = getActiveBoard();
+                const total = board.counters.reduce((s, c) => s + (Number(c.value) || 0), 0);
+                const lines = [`【${board.name}】集計結果`];
+                board.counters.forEach(c => {
+                    lines.push(`・${c.name}: ${formatNum(c.value)} (${getSharePercent(c)})`);
+                });
+                lines.push(`----------------`);
+                lines.push(`合計: ${formatNum(total)}`);
+                const text = lines.join('\n');
+
+                try {
+                    const ta = document.createElement('textarea');
+                    ta.value = text;
+                    ta.style.position = 'fixed';
+                    ta.style.opacity = '0';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                    playTone('plus');
+                    showToast('📋 集計結果をコピーしました');
+                } catch (e) {
+                    showToast('コピーに失敗しました');
+                }
+            }
+
+            // =========================================================
+            // 9. モーダル制御
+            // =========================================================
+            function closeAllModals() {
+                document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.add('hidden'));
+            }
+
+            function renderColorPicker() {
+                const wrap = document.getElementById('cf-colors');
+                wrap.innerHTML = '';
+                COLORS.forEach(col => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'color-swatch' + (col.id === selectedModalColor ? ' selected' : '');
+                    btn.style.backgroundColor = col.hex;
+                    btn.title = col.label;
+                    btn.addEventListener('click', () => {
+                        selectedModalColor = col.id;
+                        renderColorPicker();
+                    });
+                    wrap.appendChild(btn);
+                });
+            }
+
+            function openCounterModal(counterId) {
+                if (state.locked) return;
+                editingCounterId = counterId || null;
+                const board = getActiveBoard();
+                const isEdit = Boolean(editingCounterId);
+                const c = isEdit ? board.counters.find(x => x.id === editingCounterId) : null;
+
+                document.getElementById('counter-modal-title').textContent = isEdit ? 'カウンター設定' : '新しいカウンターを追加';
+                document.getElementById('cf-name').value = c ? c.name : `カウンター ${board.counters.length + 1}`;
+                document.getElementById('cf-value').value = c ? c.value : 0;
+                document.getElementById('cf-step').value = c ? c.step : 1;
+                document.getElementById('cf-goal').value = c && c.goal !== null ? c.goal : '';
+                document.getElementById('cf-allow-neg').checked = c ? Boolean(c.allowNeg) : false;
+                selectedModalColor = c ? c.color : COLORS[board.counters.length % COLORS.length].id;
+
+                renderColorPicker();
+                updateStepChips(Number(document.getElementById('cf-step').value));
+
+                const extra = document.getElementById('cf-extra-actions');
+                extra.classList.toggle('hidden', !isEdit);
+                if (isEdit) {
+                    const idx = board.counters.findIndex(x => x.id === editingCounterId);
+                    document.getElementById('cf-move-prev').disabled = idx <= 0;
+                    document.getElementById('cf-move-next').disabled = idx >= board.counters.length - 1;
+                    document.getElementById('cf-delete').disabled = board.counters.length <= 1;
+                }
+
+                document.getElementById('counter-modal').classList.remove('hidden');
+            }
+
+            function updateStepChips(val) {
+                document.querySelectorAll('#cf-step-chips .step-chip').forEach(btn => {
+                    btn.classList.toggle('active', Number(btn.dataset.step) === val);
+                });
+            }
+
+            function openBoardModal() {
+                if (state.locked) return;
+                const board = getActiveBoard();
+                document.getElementById('bf-name').value = board.name;
+                document.getElementById('bf-delete').disabled = state.boards.length <= 1;
+                document.getElementById('board-modal').classList.remove('hidden');
+            }
+
+            function openConfirm(title, desc, onOk) {
+                document.getElementById('confirm-title').textContent = title;
+                document.getElementById('confirm-desc').textContent = desc;
+                confirmCallback = onOk;
+                document.getElementById('confirm-modal').classList.remove('hidden');
+            }
+
+            // =========================================================
+            // 10. イベントリスナー登録
+            // =========================================================
+            document.getElementById('btn-layout').addEventListener('click', () => {
+                state.cols = state.cols === 2 ? 1 : (state.cols === 1 ? 3 : 2);
+                saveState();
+                updateHeaderUI();
+                renderGrid();
+            });
+
+            document.getElementById('btn-sound').addEventListener('click', () => {
+                state.sound = !state.sound;
+                saveState();
+                updateHeaderUI();
+                if (state.sound) playTone('plus');
+            });
+
+            document.getElementById('btn-vibe').addEventListener('click', () => {
+                state.vibe = !state.vibe;
+                saveState();
+                updateHeaderUI();
+                if (state.vibe) vibrate(15);
+            });
+
+            document.getElementById('btn-lock').addEventListener('click', () => {
+                state.locked = !state.locked;
+                saveState();
+                renderAll();
+                showToast(state.locked ? '🔒 編集・リセットをロックしました' : '🔓 ロックを解除しました');
+            });
+
+            document.getElementById('btn-theme').addEventListener('click', () => {
+                state.theme = state.theme === 'dark' ? 'light' : 'dark';
+                saveState();
+                applyTheme();
+            });
+
+            document.getElementById('btn-copy').addEventListener('click', copySummary);
+
+            document.getElementById('btn-reset-all').addEventListener('click', () => {
+                if (state.locked) return;
+                const board = getActiveBoard();
+                openConfirm(
+                    '全カウンターをリセット',
+                    `「${board.name}」のすべてのカウンターを 0 に戻しますか？（戻すボタンで復元できます）`,
+                    () => {
+                        pushUndo();
+                        board.counters.forEach(c => { c.value = 0; });
+                        saveState();
+                        renderAll();
+                        playTone('minus');
+                        showToast('すべて0にリセットしました');
+                    }
+                );
+            });
+
+            // 下部ドック
+            document.getElementById('dock-batch-toggle').addEventListener('click', () => {
+                batchMode = !batchMode;
+                if (!batchMode) selectedIds.clear();
+                renderGrid();
+                updateDockUI();
+            });
+
+            document.getElementById('btn-select-all').addEventListener('click', () => {
+                const board = getActiveBoard();
+                if (selectedIds.size === board.counters.length) selectedIds.clear();
+                else board.counters.forEach(c => selectedIds.add(c.id));
+                renderGrid();
+                updateDockUI();
+            });
+
+            document.getElementById('btn-batch-reset').addEventListener('click', () => {
+                if (state.locked) { showToast('🔒 ロック中はリセットできません'); return; }
+                if (selectedIds.size === 0) { showToast('選択されたカウンターがありません'); return; }
+                openConfirm(
+                    '選択カウンターをリセット',
+                    `選択中の ${selectedIds.size} 件を 0 に戻しますか？`,
+                    () => {
+                        const board = getActiveBoard();
+                        pushUndo();
+                        board.counters.forEach(c => { if (selectedIds.has(c.id)) c.value = 0; });
+                        saveState();
+                        renderAll();
+                        showToast('選択したカウンターをリセットしました');
+                    }
+                );
+            });
+
+            document.getElementById('dock-mass-plus').addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                adjustBatch(1);
+            });
+            document.getElementById('dock-mass-minus').addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                adjustBatch(-1);
+            });
+            document.getElementById('dock-undo').addEventListener('click', performUndo);
+            document.getElementById('dock-add').addEventListener('click', () => openCounterModal(null));
+
+            // ステップチップ
+            document.querySelectorAll('#cf-step-chips .step-chip').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const v = Number(btn.dataset.step);
+                    document.getElementById('cf-step').value = v;
+                    updateStepChips(v);
+                });
+            });
+            document.getElementById('cf-step').addEventListener('input', (e) => {
+                updateStepChips(Number(e.target.value));
+            });
+
+            // カウンター保存
+            document.getElementById('counter-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const board = getActiveBoard();
+                const name = document.getElementById('cf-name').value.trim() || 'カウンター';
+                const value = Number(document.getElementById('cf-value').value) || 0;
+                const step = Math.max(0.01, Number(document.getElementById('cf-step').value) || 1);
+                const goalRaw = document.getElementById('cf-goal').value.trim();
+                const goal = goalRaw === '' ? null : Number(goalRaw);
+                const allowNeg = document.getElementById('cf-allow-neg').checked;
+
+                pushUndo();
+                if (editingCounterId) {
+                    const c = board.counters.find(x => x.id === editingCounterId);
+                    if (c) {
+                        c.name = name;
+                        c.value = allowNeg ? value : Math.max(0, value);
+                        c.step = step;
+                        c.goal = goal;
+                        c.allowNeg = allowNeg;
+                        c.color = selectedModalColor;
+                    }
+                } else {
+                    board.counters.push({
+                        id: uid('c'),
+                        name,
+                        value: allowNeg ? value : Math.max(0, value),
+                        step,
+                        goal,
+                        allowNeg,
+                        color: selectedModalColor
+                    });
+                }
+                saveState();
+                closeAllModals();
+                renderAll();
+            });
+
+            // 並び替え・個別リセット・削除
+            function moveEditingCounter(dir) {
+                const board = getActiveBoard();
+                const idx = board.counters.findIndex(x => x.id === editingCounterId);
+                const target = idx + dir;
+                if (idx < 0 || target < 0 || target >= board.counters.length) return;
+                const tmp = board.counters[idx];
+                board.counters[idx] = board.counters[target];
+                board.counters[target] = tmp;
+                saveState();
+                renderAll();
+                openCounterModal(editingCounterId);
+            }
+
+            document.getElementById('cf-move-prev').addEventListener('click', () => moveEditingCounter(-1));
+            document.getElementById('cf-move-next').addEventListener('click', () => moveEditingCounter(1));
+
+            document.getElementById('cf-reset-one').addEventListener('click', () => {
+                const board = getActiveBoard();
+                const c = board.counters.find(x => x.id === editingCounterId);
+                if (!c) return;
+                pushUndo();
+                c.value = 0;
+                saveState();
+                closeAllModals();
+                renderAll();
+                showToast(`「${c.name}」を0にリセットしました`);
+            });
+
+            document.getElementById('cf-delete').addEventListener('click', () => {
+                const board = getActiveBoard();
+                if (board.counters.length <= 1) return;
+                pushUndo();
+                board.counters = board.counters.filter(x => x.id !== editingCounterId);
+                selectedIds.delete(editingCounterId);
+                saveState();
+                closeAllModals();
+                renderAll();
+                showToast('カウンターを削除しました');
+            });
+
+            // ボード編集
+            document.getElementById('board-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const board = getActiveBoard();
+                board.name = document.getElementById('bf-name').value.trim() || board.name;
+                saveState();
+                closeAllModals();
+                renderBoards();
+            });
+
+            document.getElementById('bf-delete').addEventListener('click', () => {
+                if (state.boards.length <= 1) return;
+                const board = getActiveBoard();
+                state.boards = state.boards.filter(b => b.id !== board.id);
+                state.activeBoardId = state.boards[0].id;
+                selectedIds.clear();
+                saveState();
+                closeAllModals();
+                renderAll();
+                showToast('ボードを削除しました');
+            });
+
+            // 確認モーダル＆閉じる
+            document.getElementById('confirm-ok').addEventListener('click', () => {
+                const cb = confirmCallback;
+                confirmCallback = null;
+                closeAllModals();
+                if (cb) cb();
+            });
+
+            document.querySelectorAll('[data-close-modal]').forEach(btn => {
+                btn.addEventListener('click', closeAllModals);
+            });
+            document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
+                backdrop.addEventListener('click', (e) => {
+                    if (e.target === backdrop) closeAllModals();
+                });
+            });
+
+            // 初期化実行
+            injectManifest();
+            renderAll();
+        })();
+    </script>
+</body>
+</html>
